@@ -485,6 +485,15 @@ impl Opened {
             &self.holds.holds,
             self.holds.ticks_per_second,
         )?;
+        // The cable stays in after the holds are released, as on the camera.
+        if self.holds.usb {
+            self.camera.usb_cable(true).map_err(|error| {
+                OpenError::at(
+                    Stage::BootRom,
+                    format!("the power-on combination needs the USB cable: {error}"),
+                )
+            })?;
+        }
         self.holds_applied = true;
         Ok(())
     }
@@ -566,6 +575,8 @@ impl Opened {
 pub struct BootHolds {
     resolved: ResolvedConfiguration,
     holds: Vec<fujimod_catalog_controls::BootHold>,
+    /// Whether the start plugs the USB cable in before the first instruction.
+    usb: bool,
     ticks_per_second: u64,
 }
 
@@ -573,6 +584,11 @@ impl BootHolds {
     /// The catalog ids of the controls the start holds.
     pub fn controls(&self) -> impl Iterator<Item = &str> {
         self.holds.iter().map(|hold| hold.id.as_str())
+    }
+
+    /// Whether the start has the USB cable plugged in from power-on.
+    pub fn usb(&self) -> bool {
+        self.usb
     }
 
     /// Release each hold and connect the controls the running firmware loads.
@@ -842,14 +858,18 @@ fn open_booted(library: &Library, request: Request, plan: Plan) -> Result<Opened
     Ok(opened)
 }
 
-/// The controls a start holds from power-on, from the catalog's boot entry.
-fn boot_holds(
+/// The controls a start holds from power-on and whether its USB cable is
+/// plugged in, from the catalog's boot entry.
+fn boot_combination(
     start: &Start,
     resolved: &ResolvedConfiguration,
-) -> Result<Vec<fujimod_catalog_controls::BootHold>, OpenError> {
+) -> Result<BootCombination, OpenError> {
     match start {
-        Start::Rom | Start::Loader(_) => Ok(Vec::new()),
-        Start::Held { combination } => combination_holds(combination, resolved),
+        Start::Rom | Start::Loader(_) => Ok(BootCombination {
+            usb: None,
+            hold: Vec::new(),
+        }),
+        Start::Held { combination } => held_combination(combination, resolved),
     }
 }
 
@@ -1075,9 +1095,11 @@ pub(crate) fn construct(
             Stage::BootRom,
         )?;
     }
+    let combination = boot_combination(&request.start, &resolved)?;
     let holds = BootHolds {
         resolved: resolved.clone(),
-        holds: boot_holds(&request.start, &resolved)?,
+        holds: combination.hold,
+        usb: combination.usb == Some(true),
         ticks_per_second: camera.ticks_per_second,
     };
     Ok(Opened {
@@ -1293,11 +1315,11 @@ fn boot_mode(combination: &str) -> Result<BootMode, OpenError> {
     })
 }
 
-/// The body controls document's hold list for a named combination.
-fn combination_holds(
+/// The body controls document's entry for a named combination.
+fn held_combination(
     combination: &str,
     resolved: &ResolvedConfiguration,
-) -> Result<Vec<fujimod_catalog_controls::BootHold>, OpenError> {
+) -> Result<BootCombination, OpenError> {
     let mode = boot_mode(combination)?;
     let value = resolved
         .reference
@@ -1321,7 +1343,7 @@ fn combination_holds(
             ),
         )
     })?;
-    let combination: &BootCombination = controls.boot.get(&mode).ok_or_else(|| {
+    controls.boot.get(&mode).cloned().ok_or_else(|| {
         OpenError::at(
             Stage::BootRom,
             format!(
@@ -1329,8 +1351,7 @@ fn combination_holds(
                 resolved.reference.body.id, combination
             ),
         )
-    })?;
-    Ok(combination.hold.clone())
+    })
 }
 
 /// Hold the catalog's boot controls through the session's contact driver.
@@ -1588,5 +1609,31 @@ mod tests {
         assert_eq!(named_rom(RomRead::Skip, Some(file), "fw").unwrap(), None);
         let refused = named_rom(RomRead::Required, None, "fw").unwrap_err();
         assert!(refused.detail.contains("name its file"), "{refused:?}");
+    }
+    #[test]
+    fn a_held_start_plugs_the_usb_cable_only_when_its_combination_says_so() {
+        let mut resolved = ResolvedConfiguration::bundled("x70-110-rec").unwrap();
+        let controls = resolved.reference.physical_controls.as_mut().unwrap();
+        controls["boot"] = serde_json::json!({
+            "service": {"usb": true, "hold": [{"id": "shutter_button", "stage": "full"}]},
+            "sd": {"usb": false, "hold": [{"id": "shutter_button", "stage": "half"}]},
+            "firmware_update": {"hold": [{"id": "shutter_button", "stage": "half"}]},
+        });
+        let held = |combination: &str| {
+            boot_combination(
+                &Start::Held {
+                    combination: combination.into(),
+                },
+                &resolved,
+            )
+            .unwrap()
+        };
+        let service = held("service");
+        assert_eq!(service.usb, Some(true));
+        assert_eq!(service.hold[0].id, "shutter_button");
+        assert_eq!(held("sd").usb, Some(false));
+        assert_eq!(held("firmware_update").usb, None);
+        let rom = boot_combination(&Start::Rom, &resolved).unwrap();
+        assert!(rom.hold.is_empty() && rom.usb.is_none());
     }
 }
