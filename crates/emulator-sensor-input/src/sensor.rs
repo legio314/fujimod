@@ -1102,16 +1102,25 @@ const AE_APEX: u64 = 0x4b73ff0 + 0x540;
 /// Lines of `sensor exposure:` before the log goes quiet.
 const EXPOSURE_LOG_LIMIT: u32 = 200;
 
-/// Sensor unit configuration block (XP5). X-H2S 7.30 programs a config block
-/// at 0x400..0x42c (writer 0x1678a00); the words are latched: a read returns
-/// the last write, and what they drive on the sensor is unknown. The same
+/// Sensor unit configuration block (XP5) at 0x404..0x42c: one setter and one
+/// getter per word (X-S20 3.30 0x135a10c..0x135a56c); the words are latched: a
+/// read returns the last write, and what they drive on the sensor is unknown.
+/// 0x400 is the stop handshake ([`UNIT_STOP`]). The same
 /// firmware's table blocks at 0x440..0x47c (set 0x1675eac, reset 0x1676370)
 /// and per-unit control words at 0x480 (unit 2) and 0x4c0 (unit 3; bit 0
 /// enable, bits 16..26 a count of at most 0x400, read-modify-written by
 /// 0x167538c and read back by 0x16754a0) are the input buffer words above.
 fn unit_latch(o: u64) -> bool {
-    matches!(o, 0x400..=0x42c)
+    matches!(o, 0x404..=0x42c)
 }
+
+/// Sensor unit stop handshake (XP5). The firmware's only use of the word writes
+/// bit 0 = 0 and spins without a timeout until bit 0 reads 1 (X-S20 3.30
+/// 0x2edb6dc through setter 0x135a0a4 and getter 0x135a0dc, on the REC exit to
+/// power off; X-H2S 7.30 0x3284d18 through 0x1678a00 and 0x1678a38). The camera
+/// powers off, so the request completes; the model completes it at once. No
+/// firmware writes bit 0 = 1 or reads the word before a request, so those refuse.
+const UNIT_STOP: u64 = 0x400;
 pub struct Command {
     base: u64,
     state: State,
@@ -1340,6 +1349,13 @@ impl Device for Command {
                     u64::from(self.reg(o))
                 }
             }
+            UNIT_STOP => match self.state.registers.get(&UNIT_STOP) {
+                Some(_) => 1,
+                None => {
+                    cx.unmodeled();
+                    0
+                }
+            },
             _ if unit_latch(o) => u64::from(self.reg(o)),
             _ if self.retain_unmodeled && o < self.retain_limit => u64::from(self.reg(o)),
             _ => {
@@ -1434,6 +1450,9 @@ impl Device for Command {
                 } else {
                     self.state.registers.insert(o, value);
                 }
+            }
+            UNIT_STOP if value == 0 => {
+                self.state.registers.insert(o, value);
             }
             _ if unit_latch(o) => {
                 self.state.registers.insert(o, value);
@@ -2726,7 +2745,7 @@ mod tests {
         let mut command = Command::new(0xff948000, sensor, 17).unwrap();
         let mut host = RecordingHost::default();
         for (o, v) in [
-            (0x400, 0x11),
+            (0x404, 0x11),
             (0x42c, 0x22),
             (0x440, 0x0033_0001),
             (0x47c, 0x0044_0044),
@@ -2746,6 +2765,24 @@ mod tests {
             command.write(&mut cx, 0xff948000 + o, 4, 1);
             assert!(cx.is_unmodeled(), "{o:#x} write");
         }
+    }
+    #[test]
+    fn unit_stop_request_completes() {
+        let sensor = Sensor::new(None, gates((0x51, 8)));
+        let mut command = Command::new(0xff948000, sensor, 17).unwrap();
+        let mut host = RecordingHost::default();
+        let stop = 0xff948000 + UNIT_STOP;
+        let mut cx = Cx::new(&mut host, 1, 0, 0);
+        command.read(&mut cx, stop, 4);
+        assert!(cx.is_unmodeled(), "read before a request");
+        let mut cx = Cx::new(&mut host, 1, 0, 0);
+        command.write(&mut cx, stop, 4, 1);
+        assert!(cx.is_unmodeled(), "bit 0 = 1 has no firmware writer");
+        let mut cx = Cx::new(&mut host, 1, 0, 0);
+        command.write(&mut cx, stop, 4, 0);
+        assert!(cx.refusal().is_none() && !cx.is_unmodeled());
+        assert_eq!(command.read(&mut cx, stop, 4) & 1, 1);
+        assert!(!cx.is_unmodeled());
     }
 }
 
