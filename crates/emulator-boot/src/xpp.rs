@@ -3123,6 +3123,59 @@ mod tests {
     }
 
     #[test]
+    fn xh1_graph_declares_the_stabilizer_and_a_selected_gauge() {
+        let resolved = ResolvedConfiguration::bundled("xh1-215").unwrap();
+        let maps = block_register_layouts(
+            &resolved.reference.soc,
+            &body_board(&resolved).unwrap().block_overrides,
+        )
+        .unwrap();
+        let reset = resolved.hardware_inputs().unwrap().clone();
+        let serials = super::serial_nodes(&maps, &reset, &[]).unwrap();
+        // Serial4 belongs to the stabilizer, so no serial-port node claims it.
+        assert!(
+            serials
+                .iter()
+                .all(|node| node["model"]["base"] != 4294098944u64)
+        );
+        let gauge = serials
+            .iter()
+            .find(|node| node["model"]["base"] == 4294086656u64)
+            .unwrap();
+        assert_eq!(gauge["model"]["peer"]["kind"], "frames");
+        assert_eq!(
+            gauge["model"]["peer"]["select"],
+            json!({ "port": 12, "register": 0, "bit": 5, "active_high": true })
+        );
+        let (starts, assets) = (starts(), assets());
+        let inputs = Inputs {
+            starts: &starts,
+            sub_cpu_registers: &[],
+            assets: &assets,
+            sensor_image: None,
+        };
+        let banks = ram_banks(&resolved.reference.soc.memory_regions);
+        let nodes = super::nodes(
+            &maps,
+            &reset,
+            resolved.dram_address_space_limit_bytes().unwrap(),
+            &banks,
+            &inputs,
+        )
+        .unwrap();
+        let stabilizer = nodes
+            .iter()
+            .find(|node| node["name"] == "stabilizer")
+            .unwrap();
+        assert_eq!(stabilizer["model"]["kind"], "stabilizer");
+        assert_eq!(stabilizer["model"]["port"], 4294098944u64);
+        assert_eq!(stabilizer["model"]["line"], 9);
+        assert_eq!(stabilizer["model"]["ready"], json!([0, 9]));
+        let _: fujimod_emulator_xpp::board::Node =
+            serde_json::from_value(stabilizer.clone()).unwrap();
+    }
+
+    #[test]
     fn serial_graph_can_share_a_port_between_the_sub_cpu_and_gauge() {
         let resolved = ResolvedConfiguration::bundled("xt20-211").unwrap();
         let maps = block_register_layouts(

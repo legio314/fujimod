@@ -783,6 +783,37 @@ mod tests {
     }
 
     #[test]
+    fn a_frame_peer_answers_only_while_its_select_is_active() {
+        use fujimod_emulator_ip::socionext::gpio::{Gpio, Pins};
+        let base = 0xfff2c000;
+        let pins = Pins::new([0; 16]);
+        let mut port = DiscoveryPort::with_frame_peer(base, BTreeMap::from([(0, 0xfd50)]))
+            .unwrap()
+            .with_select(pins.clone(), 12, 0, 5, true)
+            .unwrap();
+        let mut h = TestHost::new();
+        let mut gpio = Gpio::new(0xfff0c000, pins.clone()).unwrap();
+        // With the select low, the frame peer is not selected: a send word
+        // behaves like an ordinary word transfer.
+        write(&mut port, &mut h, base + SEND, 0);
+        assert_eq!(read(&mut port, &mut h, base + SEND), 0);
+        // Bank 12 data register 0, bit 5 high (masked write).
+        write(&mut gpio, &mut h, 0xfff0c300, 0x0020_0020);
+        assert_eq!(pins.lock().unwrap().register(12, 0) >> 5 & 1, 1);
+        write(&mut port, &mut h, base + ENABLE, 1);
+        let mut reply = Vec::new();
+        for _ in 0..3 {
+            write(&mut port, &mut h, base + SEND, 0);
+            reply.push(read(&mut port, &mut h, base + SEND));
+        }
+        assert_eq!(reply, [0, 0xfd, 0x50]);
+        // Drop the select again and the peer stops answering.
+        write(&mut gpio, &mut h, 0xfff0c300, 0x0020_0000);
+        write(&mut port, &mut h, base + SEND, 0);
+        assert_eq!(read(&mut port, &mut h, base + SEND), 0);
+    }
+
+    #[test]
     fn frame_peer_shifts_register_values_out_and_in() {
         let base = 0xfff2c000;
         assert!(DiscoveryPort::with_frame_peer(base, BTreeMap::from([(1, 0)])).is_err());
