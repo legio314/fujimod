@@ -1105,7 +1105,8 @@ pub fn build_at_epoch(
                 let mut port = serial::DiscoveryPort::attached(base, peer)?;
                 if let Some(select) = frame_select {
                     port = port.with_select(
-                        pins.clone().ok_or("The serial select follows the GPIO bank")?,
+                        pins.clone()
+                            .ok_or("The serial select follows the GPIO bank")?,
                         select.port,
                         select.register,
                         select.bit,
@@ -1679,7 +1680,9 @@ pub fn build_at_epoch(
                 release_ticks,
                 poll_ticks,
             } => {
-                let (_, lines) = gates.as_ref().ok_or("The stabilizer follows the reset gates")?;
+                let (_, lines) = gates
+                    .as_ref()
+                    .ok_or("The stabilizer follows the reset gates")?;
                 let model = lens::LensPort::new(
                     lens_links.get(&port).ok_or("Missing stabilizer link")?,
                     lens::Profile {

@@ -278,8 +278,8 @@ pub struct SelectPad {
 }
 impl SelectPad {
     fn selected(&self) -> bool {
-        let level = self.pins.lock().unwrap().register(self.port, self.register) >> self.bit & 1
-            != 0;
+        let level =
+            self.pins.lock().unwrap().register(self.port, self.register) >> self.bit & 1 != 0;
         level == self.active_high
     }
 }

@@ -54,5 +54,43 @@
       "label": "2",
       "basis": "X-H1 specifications: two SD card slots (UHS-II)."
     }
+  ],
+  "connections": [
+    {
+      "id": "xh1-battery-gauge-select",
+      "kind": "power-control",
+      "signals": [
+        {
+          "kind": "gpio",
+          "port": 12,
+          "pin": 5,
+          "active_level": true
+        }
+      ],
+      "evidence": {
+        "kind": "located",
+        "firmware_ids": [
+          "xh1-215"
+        ]
+      }
+    },
+    {
+      "id": "xh1-stabilizer-ready",
+      "kind": "control",
+      "signals": [
+        {
+          "kind": "gpio",
+          "port": 0,
+          "pin": 9,
+          "active_level": false
+        }
+      ],
+      "evidence": {
+        "kind": "located",
+        "firmware_ids": [
+          "xh1-215"
+        ]
+      }
+    }
   ]
 }

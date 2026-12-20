@@ -21,7 +21,13 @@
       },
       "battery_gauge": {
         "basis": "Borrowed discovery input from xt20-211, not measured on an X-H1. X-T20 2.11 basis: Measured: the battery task of X-T20 2.11 keeps the gauge's replies in its block at 0xfda4fc (status register 0 at +0, register 8 at +4, 0x0c at +6, 0x10 at +8; 0xc711f0..0xc712bc), read over the live service in the s1 REC capture (2026-10-29). The s2 and s3 captures and the 2026-10-22 live-view dumps agree on register 0 and register 8 (0); register 0x0c ranges over 0x1cb..0x202 and 0x10 over 0x2b6..0x2bf. Wiring from section 5: the gauge sits on serial port 4 (resource 0xf of 0xed389c, chip select bank 13 bit 8, 8-bit transfers). 0xc70748 sends register << 16 | value as three bytes inside one enabled transfer (+0x08 written 1 by 0xc4b87c and 0 by 0xc4b8c0); the first byte names the register and bit 0 writes it, and the bytes read back from +0x60 carry the value, high byte first. The start-up 0xc70e7c polls register 0 until bit 15 is set and then writes 0x405 to register 0x60. Unlisted registers read zero, including 0x1c and the updater's 0x54; they are not measured. Register 0x54 is the data-line detection: after a cable raises VBUS, the USB manager 0x168ece0 writes 0xb00 to register 0x50 and reads 0x54, and (value & 0xd) == 1 means a PC, anything else a charger. It is declared 1, so a cable always reaches a PC; the camera's value is not measured.",
-        "port": 4294098944,
+        "port": 4294086656,
+        "select": {
+          "port": 12,
+          "register": 0,
+          "bit": 5,
+          "active_high": true
+        },
         "registers": [
           {
             "name": "status",
@@ -52,6 +58,16 @@
         "irq": 90,
         "completion_ticks": 145,
         "timing": "Declared test value from the X-Pro2 5.11 input-capture model; X-H1 latency not measured."
+      },
+      "stabilizer": {
+        "basis": "Declared from X-H1 2.15's BIS link code, not measured on a camera. The IS controller power-on (0xccb1e4, biscom 0xcc52c8) clears GPIO bank 0 bit 9 (resource 9) and arms a 550-tick timeout with external interrupt line 9 (resource 0x55, GIC 160); 0xcc4d54 accepts the ready line only after 10 consecutive low reads, so with the borrowed X-T20 inputs nothing pulls it low, boBisCommunicationErr (0x13815ec) is set at about 191 M instructions and the REC frame shows TURN OFF THE CAMERA AND TURN ON AGAIN. 0xcc99ec opens serial logical device 0xf on port 4 (0xfff2c000) with lens-style 4-byte word frames and inter-frame waits; command 0xc0 starts a 0x803-byte read session ended by header 0xffff; the periodic commands 0x29 (16 fault flags) and 0x2a (sensor X/Y and roll in 1/16 degree) are answered with data 0. The power pad (bank 15 register 0 bit 0, resource 0xf0000), ready pad (bank 0 pin 9) and line 9 come from 2.15 code and the XPP SoC wiring. ready_ticks and release_ticks of 960000 (10 ms each) and poll_ticks 48000 (1 ms) are declared model choices, not camera measurements; the real ready/release delays and command data need a serial4 capture from the camera.",
+        "port": 4294098944,
+        "power": [15, 0, 0],
+        "ready": [0, 9],
+        "line": 9,
+        "ready_ticks": 960000,
+        "release_ticks": 960000,
+        "poll_ticks": 48000
       },
       "flash_aperture": {
         "basis": "Borrowed discovery input from xt20-211, not measured on an X-H1. X-T20 2.11 basis: Declared discovery input: the update image from its flash offset; bytes past it read erased, including the configuration store at flash 0x3840000, which the firmware then rebuilds from its defaults.",

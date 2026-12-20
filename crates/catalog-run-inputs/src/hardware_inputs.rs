@@ -2029,7 +2029,9 @@ impl StabilizerInputs {
         }
         for (id, data) in &self.replies {
             let Ok(id) = id.parse::<u32>() else {
-                return Err(format!("stabilizer reply {id:?} is not a decimal command id"));
+                return Err(format!(
+                    "stabilizer reply {id:?} is not a decimal command id"
+                ));
             };
             if id >= 0x200 || *data > u64::from(u16::MAX) {
                 return Err(format!("stabilizer reply {id:#x} is out of range"));
