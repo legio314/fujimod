@@ -1036,6 +1036,7 @@ fn serial_nodes(
         if reset.sub_cpu.is_some()
             || reset.battery_gauge.is_some()
             || reset.lens.is_some()
+            || reset.stabilizer.is_some()
             || !reset.idle_serial_ports.is_empty()
         {
             return Err("serial peers require the serial port map".into());
@@ -1067,12 +1068,20 @@ fn serial_nodes(
     for idle in &reset.idle_serial_ports {
         claim(idle.port, "idle serial")?;
     }
+    if let Some(stabilizer) = &reset.stabilizer {
+        claim(stabilizer.port, "stabilizer")?;
+    }
     if !extra.is_empty() && reset.sub_cpu.is_none() {
         return Err("sub-CPU registers require a declared sub-CPU".into());
     }
     let mut nodes = Vec::new();
     for (n, &base) in ports.bases.iter().enumerate() {
-        if reset.lens.as_ref().is_some_and(|lens| lens.port == base) {
+        if reset.lens.as_ref().is_some_and(|lens| lens.port == base)
+            || reset
+                .stabilizer
+                .as_ref()
+                .is_some_and(|stabilizer| stabilizer.port == base)
+        {
             continue;
         }
         let gauge_registers = reset
@@ -1106,10 +1115,17 @@ fn serial_nodes(
             }
             peer
         } else if let Some(registers) = gauge_registers {
-            json!({
+            let mut peer = json!({
                 "kind": "frames",
                 "registers": registers,
-            })
+            });
+            if let Some(select) = reset.battery_gauge.as_ref().and_then(|g| g.select.as_ref()) {
+                peer["select"] = json!({
+                    "port": select.port, "register": select.register,
+                    "bit": select.bit, "active_high": select.active_high,
+                });
+            }
+            peer
         } else if reset.idle_serial_ports.iter().any(|idle| idle.port == base) {
             json!({ "kind": "idle" })
         } else {
@@ -1774,6 +1790,26 @@ fn nodes(
                 "contacts": lens.contacts, "ready_ticks": lens.ready_ticks,
                 "release_ticks": lens.release_ticks, "drive_ticks": lens.drive_ticks,
                 "poll_ticks": lens.poll_ticks,
+            }),
+        );
+    }
+    if let Some(stabilizer) = &reset.stabilizer {
+        stabilizer.validate()?;
+        let replies = stabilizer
+            .replies
+            .iter()
+            .map(|(id, data)| {
+                let id = id.parse::<u32>().map_err(|error| error.to_string())?;
+                Ok::<_, String>((id, u16::try_from(*data).map_err(|error| error.to_string())?))
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        node(
+            "stabilizer".into(),
+            json!({
+                "kind": "stabilizer", "port": stabilizer.port,
+                "replies": replies, "power": stabilizer.power, "ready": stabilizer.ready,
+                "line": stabilizer.line, "ready_ticks": stabilizer.ready_ticks,
+                "release_ticks": stabilizer.release_ticks, "poll_ticks": stabilizer.poll_ticks,
             }),
         );
     }

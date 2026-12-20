@@ -36,6 +36,7 @@
 //! A port may instead be declared idle, with nothing attached: the receive
 //! line stays high, so the word read back from +0x60 after each send is 0xff.
 use fujimod_emulator_devices::{Cx, Device};
+use fujimod_emulator_ip::socionext::gpio::SharedPins;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -266,6 +267,23 @@ pub enum Peer {
 }
 
 /// Discovery endpoint with immediate completion and fixed receive words.
+/// GPIO output pad that selects a byte-frame peer; wiring, not checkpoint state.
+#[derive(Clone)]
+pub struct SelectPad {
+    pins: SharedPins,
+    port: usize,
+    register: usize,
+    bit: usize,
+    active_high: bool,
+}
+impl SelectPad {
+    fn selected(&self) -> bool {
+        let level = self.pins.lock().unwrap().register(self.port, self.register) >> self.bit & 1
+            != 0;
+        level == self.active_high
+    }
+}
+
 pub struct DiscoveryPort {
     base: u64,
     registers: Vec<u32>,
@@ -274,6 +292,8 @@ pub struct DiscoveryPort {
     frames: Option<FramePeer>,
     idle: bool,
     replies: BTreeMap<u32, u32>,
+    /// Optional chip select gating the byte-frame peer.
+    select: Option<SelectPad>,
 }
 impl DiscoveryPort {
     pub fn new(base: u64) -> Result<Self, String> {
@@ -288,6 +308,7 @@ impl DiscoveryPort {
             frames: None,
             idle: false,
             replies: BTreeMap::new(),
+            select: None,
         })
     }
     /// A port with its declared peer.
@@ -345,6 +366,27 @@ impl DiscoveryPort {
         });
         Ok(self)
     }
+    /// Answer the byte-frame peer only while a declared GPIO select is active.
+    pub fn with_select(
+        mut self,
+        pins: SharedPins,
+        port: usize,
+        register: usize,
+        bit: usize,
+        active_high: bool,
+    ) -> Result<Self, String> {
+        if self.frames.is_none() || port >= 16 || register >= 8 || bit >= 16 {
+            return Err("Invalid X-Processor Pro serial frame select".into());
+        }
+        self.select = Some(SelectPad {
+            pins,
+            port,
+            register,
+            bit,
+            active_high,
+        });
+        Ok(self)
+    }
     /// A port whose peer exchanges byte frames with these even-numbered
     /// 16-bit registers after reset; unlisted registers read zero.
     pub fn with_frame_peer(base: u64, registers: BTreeMap<u8, u16>) -> Result<Self, String> {
@@ -364,6 +406,7 @@ impl DiscoveryPort {
     fn frame_selected(&self) -> bool {
         self.frames.is_some()
             && (self.peer.is_none() || self.registers[0] & WORD_LENGTH_MASK == BYTE_TRANSFER)
+            && self.select.as_ref().is_none_or(SelectPad::selected)
     }
 }
 impl Device for DiscoveryPort {

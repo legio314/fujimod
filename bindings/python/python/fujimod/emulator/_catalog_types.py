@@ -4176,6 +4176,7 @@ class HardwareReset(TypedDict, total=False):
     serial_flash: NotRequired[ResetSerialFlash | None]
     shutter: NotRequired[ResetShutterInput | None]
     spi_inputs: NotRequired[dict[str, ResetSpiInputs] | None]
+    stabilizer: NotRequired[ResetStabilizer | None]
     still_development: NotRequired[ResetStillDevelopment | None]
     sub_cpu: NotRequired[ResetSubCpu | None]
     temperature_input: NotRequired[ResetTemperatureInput | None]
@@ -5865,6 +5866,14 @@ class ResetBatteryGauge(TypedDict, total=False):
     basis: Required[str]
     port: Required[int]
     registers: Required[list[ResetSubCpuRegister]]
+    select: NotRequired[ResetBatteryGaugeSelect | None]
+
+
+class ResetBatteryGaugeSelect(TypedDict, total=False):
+    active_high: Required[bool]
+    bit: Required[int]
+    port: Required[int]
+    register: Required[int]
 
 
 class ResetByteI2cInput(TypedDict, total=False):
@@ -6305,6 +6314,18 @@ class ResetShutterInput(TypedDict, total=False):
 
 
 type ResetSpiInputs = ResetFixedSpiInputs | UnknownSpiInput
+
+
+class ResetStabilizer(TypedDict, total=False):
+    basis: Required[str]
+    line: Required[int]
+    poll_ticks: Required[int]
+    port: Required[int]
+    power: Required[tuple[int, int, int]]
+    ready: Required[tuple[int, int]]
+    ready_ticks: Required[int]
+    release_ticks: Required[int]
+    replies: NotRequired[dict[str, int]]
 
 
 class ResetStabilizerLink(TypedDict, total=False):

@@ -95,7 +95,19 @@ pub enum Peer {
     },
     Frames {
         registers: Vec<(u8, u16)>,
+        /// GPIO output that selects this peer while it answers.
+        #[serde(default)]
+        select: Option<FrameSelect>,
     },
+}
+/// GPIO output pad that selects a byte-frame serial peer.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FrameSelect {
+    pub port: usize,
+    pub register: usize,
+    pub bit: usize,
+    pub active_high: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -434,6 +446,19 @@ pub enum Model {
         drive_ticks: u64,
         poll_ticks: u64,
     },
+    /// In-body stabilizer controller on a second serial port. It shares the
+    /// lens's word-frame and read-session link, but has no information page
+    /// or contact levels and its ready pad belongs to another interrupt line.
+    Stabilizer {
+        port: u64,
+        replies: Vec<(u32, u16)>,
+        power: (usize, usize, usize),
+        ready: (usize, usize),
+        line: usize,
+        ready_ticks: u64,
+        release_ticks: u64,
+        poll_ticks: u64,
+    },
     /// LZ decompressor (no OSD plane codec, as on the XP4 board).
     Decompressor {
         base: u64,
@@ -751,14 +776,17 @@ pub fn build_at_epoch(
     // reset/gate lines for SD and the lens, the lens link for the PL330.
     let mut pins = None;
     let mut gates: Option<(Vec<resets::ResetPulses>, resets::ExternalLines)> = None;
-    let lens_link = spec
+    // Both lens-style ports need a PL330 source for their transmit and
+    // receive registers; each port owns its own link state.
+    let lens_links = spec
         .nodes
         .iter()
-        .find_map(|n| match n.model {
-            Model::Lens { port, .. } => Some(lens::LensLink::new(port)),
+        .filter_map(|n| match n.model {
+            Model::Lens { port, .. } | Model::Stabilizer { port, .. } => Some(port),
             _ => None,
         })
-        .transpose()?;
+        .map(|port| Ok((port, lens::LensLink::new(port)?)))
+        .collect::<Result<BTreeMap<u64, _>, String>>()?;
     // The audio block's words are also a read-only PL330 source, so the movie
     // channel's DMALDP from 0xfff1b020 reads zeros instead of refusing.
     let audio_words = spec
@@ -1044,6 +1072,7 @@ pub fn build_at_epoch(
             )?,
             Model::SerialPort { base, peer } => {
                 let mut clock = None;
+                let mut frame_select = None;
                 let peer = match peer {
                     Peer::None => serial::Peer::None,
                     Peer::Idle => serial::Peer::Idle,
@@ -1068,11 +1097,21 @@ pub fn build_at_epoch(
                             None => serial::Peer::Registers(values),
                         }
                     }
-                    Peer::Frames { registers } => {
+                    Peer::Frames { registers, select } => {
+                        frame_select = select;
                         serial::Peer::Frames(registers.into_iter().collect())
                     }
                 };
                 let mut port = serial::DiscoveryPort::attached(base, peer)?;
+                if let Some(select) = frame_select {
+                    port = port.with_select(
+                        pins.clone().ok_or("The serial select follows the GPIO bank")?,
+                        select.port,
+                        select.register,
+                        select.bit,
+                        select.active_high,
+                    )?;
+                }
                 if let Some(clock) = clock {
                     port = port.with_clock(clock)?;
                 }
@@ -1607,7 +1646,7 @@ pub fn build_at_epoch(
             } => {
                 let (_, lines) = gates.as_ref().ok_or("The lens follows the reset gates")?;
                 let model = lens::LensPort::new(
-                    lens_link.as_ref().ok_or("Missing lens link")?,
+                    lens_links.get(&port).ok_or("Missing lens link")?,
                     lens::Profile {
                         page,
                         replies: replies.into_iter().collect(),
@@ -1626,6 +1665,43 @@ pub fn build_at_epoch(
                         contacts,
                     },
                     pins.clone().ok_or("The lens follows the GPIO bank")?,
+                    lines.clone(),
+                )?;
+                devices.register(port, serial::REGISTERS, Box::new(model))?
+            }
+            Model::Stabilizer {
+                port,
+                replies,
+                power,
+                ready,
+                line,
+                ready_ticks,
+                release_ticks,
+                poll_ticks,
+            } => {
+                let (_, lines) = gates.as_ref().ok_or("The stabilizer follows the reset gates")?;
+                let model = lens::LensPort::new(
+                    lens_links.get(&port).ok_or("Missing stabilizer link")?,
+                    lens::Profile {
+                        // A read session answers header 0xffff (no pages), so
+                        // the information page is never used.
+                        page: vec![0],
+                        replies: replies.into_iter().collect(),
+                    },
+                    lens::Timing {
+                        ready: ready_ticks,
+                        release: release_ticks,
+                        drive: ready_ticks,
+                        poll: poll_ticks,
+                    },
+                    lens::Wiring {
+                        base: port,
+                        power,
+                        ready,
+                        line,
+                        contacts: Vec::new(),
+                    },
+                    pins.clone().ok_or("The stabilizer follows the GPIO bank")?,
                     lines.clone(),
                 )?;
                 devices.register(port, serial::REGISTERS, Box::new(model))?
@@ -1741,8 +1817,8 @@ pub fn build_at_epoch(
                     )?));
                 }
                 sources.extend(
-                    lens_link
-                        .iter()
+                    lens_links
+                        .values()
                         .map(|link| Arc::new(link.clone()) as Arc<dyn pl330::Source>),
                 );
                 let capture_node = if let Some(declared) = &capture {
