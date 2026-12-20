@@ -105,8 +105,7 @@ pub enum Peer {
 #[serde(deny_unknown_fields)]
 pub struct FrameSelect {
     pub port: usize,
-    pub register: usize,
-    pub bit: usize,
+    pub pin: usize,
     pub active_high: bool,
 }
 #[derive(Deserialize)]
@@ -1108,8 +1107,8 @@ pub fn build_at_epoch(
                         pins.clone()
                             .ok_or("The serial select follows the GPIO bank")?,
                         select.port,
-                        select.register,
-                        select.bit,
+                        0,
+                        select.pin,
                         select.active_high,
                     )?;
                 }

@@ -1334,11 +1334,9 @@ pub struct SubCpuClock {
 pub struct GaugeSelect {
     /// GPIO bank whose data register carries the select.
     pub port: u64,
-    /// Index of that bank's data register.
-    pub register: u64,
-    /// Bit of the register the select drives.
-    pub bit: u64,
-    /// The gauge answers while the bit reads high.
+    /// Pin (bit of the data register) the select drives.
+    pub pin: u64,
+    /// The gauge answers while the pin reads high.
     pub active_high: bool,
 }
 
@@ -2008,9 +2006,10 @@ pub struct StabilizerInputs {
     pub release_ticks: u64,
     /// Guest ticks between power-output samples.
     pub poll_ticks: u64,
-    /// Reply data by decimal link command id; unlisted commands answer 0.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub replies: BTreeMap<String, u64>,
+    /// Reply data as (decimal link command id, 16-bit data) pairs;
+    /// unlisted commands answer 0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<(u64, u64)>,
 }
 
 impl StabilizerInputs {
@@ -2027,13 +2026,8 @@ impl StabilizerInputs {
         if [self.ready_ticks, self.release_ticks, self.poll_ticks].contains(&0) {
             return Err("stabilizer delays must be positive".into());
         }
-        for (id, data) in &self.replies {
-            let Ok(id) = id.parse::<u32>() else {
-                return Err(format!(
-                    "stabilizer reply {id:?} is not a decimal command id"
-                ));
-            };
-            if id >= 0x200 || *data > u64::from(u16::MAX) {
+        for &(id, data) in &self.replies {
+            if id >= 0x200 || data > u64::from(u16::MAX) {
                 return Err(format!("stabilizer reply {id:#x} is out of range"));
             }
         }

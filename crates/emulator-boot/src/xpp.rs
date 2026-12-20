@@ -1121,8 +1121,8 @@ fn serial_nodes(
             });
             if let Some(select) = reset.battery_gauge.as_ref().and_then(|g| g.select.as_ref()) {
                 peer["select"] = json!({
-                    "port": select.port, "register": select.register,
-                    "bit": select.bit, "active_high": select.active_high,
+                    "port": select.port, "pin": select.pin,
+                    "active_high": select.active_high,
                 });
             }
             peer
@@ -1798,9 +1798,11 @@ fn nodes(
         let replies = stabilizer
             .replies
             .iter()
-            .map(|(id, data)| {
-                let id = id.parse::<u32>().map_err(|error| error.to_string())?;
-                Ok::<_, String>((id, u16::try_from(*data).map_err(|error| error.to_string())?))
+            .map(|&(id, data)| {
+                Ok::<_, String>((
+                    u32::try_from(id).map_err(|error| error.to_string())?,
+                    u16::try_from(data).map_err(|error| error.to_string())?,
+                ))
             })
             .collect::<Result<Vec<_>, String>>()?;
         node(
@@ -3145,7 +3147,7 @@ mod tests {
         assert_eq!(gauge["model"]["peer"]["kind"], "frames");
         assert_eq!(
             gauge["model"]["peer"]["select"],
-            json!({ "port": 12, "register": 0, "bit": 5, "active_high": true })
+            json!({ "port": 12, "pin": 5, "active_high": true })
         );
         let (starts, assets) = (starts(), assets());
         let inputs = Inputs {

@@ -5871,9 +5871,8 @@ class ResetBatteryGauge(TypedDict, total=False):
 
 class ResetBatteryGaugeSelect(TypedDict, total=False):
     active_high: Required[bool]
-    bit: Required[int]
+    pin: Required[int]
     port: Required[int]
-    register: Required[int]
 
 
 class ResetByteI2cInput(TypedDict, total=False):
@@ -6325,7 +6324,7 @@ class ResetStabilizer(TypedDict, total=False):
     ready: Required[tuple[int, int]]
     ready_ticks: Required[int]
     release_ticks: Required[int]
-    replies: NotRequired[dict[str, int]]
+    replies: NotRequired[list[tuple[int, int]]]
 
 
 class ResetStabilizerLink(TypedDict, total=False):

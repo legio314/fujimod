@@ -24,8 +24,7 @@
         "port": 4294086656,
         "select": {
           "port": 12,
-          "register": 0,
-          "bit": 5,
+          "pin": 5,
           "active_high": true
         },
         "registers": [

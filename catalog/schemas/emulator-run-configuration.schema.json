@@ -993,11 +993,11 @@
       "description": "GPIO output pad that selects a battery gauge sharing a serial port with\nother logical devices; the gauge answers only while the pad is active.",
       "properties": {
         "active_high": {
-          "description": "The gauge answers while the bit reads high.",
+          "description": "The gauge answers while the pin reads high.",
           "type": "boolean"
         },
-        "bit": {
-          "description": "Bit of the register the select drives.",
+        "pin": {
+          "description": "Pin (bit of the data register) the select drives.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
@@ -1007,18 +1007,11 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
-        },
-        "register": {
-          "description": "Index of that bank's data register.",
-          "format": "uint64",
-          "minimum": 0,
-          "type": "integer"
         }
       },
       "required": [
         "port",
-        "register",
-        "bit",
+        "pin",
         "active_high"
       ],
       "type": "object"
@@ -3742,13 +3735,25 @@
           "type": "integer"
         },
         "replies": {
-          "additionalProperties": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
+          "description": "Reply data as (decimal link command id, 16-bit data) pairs;\nunlisted commands answer 0.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            ],
+            "type": "array"
           },
-          "description": "Reply data by decimal link command id; unlisted commands answer 0.",
-          "type": "object"
+          "type": "array"
         }
       },
       "required": [
