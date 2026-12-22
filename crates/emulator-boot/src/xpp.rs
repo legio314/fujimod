@@ -3162,7 +3162,12 @@ mod tests {
             gauge["model"]["peer"]["select"],
             json!({ "port": 12, "pin": 5, "active_high": true })
         );
-        let (starts, assets) = (starts(), assets());
+        let starts = starts();
+        let assets = BTreeMap::from([(
+            "xh1-215-statistics-window".to_string(),
+            include_bytes!("../../../configurations/emulator/assets/xh1-215-statistics-window.bin")
+                .to_vec(),
+        )]);
         let inputs = Inputs {
             starts: &starts,
             sub_cpu_registers: &[],

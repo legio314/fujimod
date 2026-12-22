@@ -537,7 +537,10 @@ pub fn adc_levels_from(
     for interval in &key.others {
         others = others.union(&mask(interval)?);
     }
-    let band = mask(&key.band)?;
+    let mut band = mask(&key.band)?;
+    for interval in &key.also {
+        band = band.union(&mask(interval)?);
+    }
     let pressed = band
         .difference(&others)
         .level(limit, limit)
@@ -768,6 +771,7 @@ mod tests {
         let mut key = fujimod_catalog_wiring::AnalogKey {
             channel: 2,
             band: literal(100, 199),
+            also: Vec::new(),
             others: vec![literal(300, 399)],
             calibration: None,
             analog_levels: 1024,
@@ -785,6 +789,21 @@ mod tests {
     }
 
     #[test]
+    fn a_key_read_from_several_bands_presses_where_only_it_reads() {
+        // A ladder lists combination readings for every key in them.
+        let key = fujimod_catalog_wiring::AnalogKey {
+            channel: 7,
+            band: literal(100, 199),
+            also: vec![literal(300, 399)],
+            others: vec![literal(100, 199)],
+            calibration: None,
+            analog_levels: 1024,
+            shifted: Vec::new(),
+        };
+        assert_eq!(super::adc_levels(&key, None), Ok((349, 1023)));
+    }
+
+    #[test]
     fn a_shifted_ladder_keeps_the_shift_the_channel_reads() {
         let literal = |lower, upper| AdcInterval::Literal {
             lower,
@@ -796,6 +815,7 @@ mod tests {
         let key = fujimod_catalog_wiring::AnalogKey {
             channel: 4,
             band: literal(100, 120),
+            also: Vec::new(),
             // The shifting control's own wide bands enclose the key's bands.
             others: vec![literal(0, 120), literal(500, 620)],
             calibration: None,
@@ -846,6 +866,7 @@ mod tests {
         let key = fujimod_catalog_wiring::AnalogKey {
             channel: 3,
             band: configuration(0x14, 0x16),
+            also: Vec::new(),
             others: vec![configuration(0x10, 0x12), configuration(0x18, 0x1a)],
             calibration: None,
             analog_levels: 4096,

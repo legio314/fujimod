@@ -56,6 +56,7 @@
       218
     ]
   },
+  "analog_levels": 1024,
   "boot": {
     "sd": {
       "usb": false,
@@ -87,8 +88,15 @@
       "default_function": "AE lock only.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "debug_key",
+          "name": "AE-LOCK"
+        }
+      },
+      "connection_ids": [
+        "controls-adc-7"
+      ]
     },
     "af_on_button": {
       "name": "AF-ON button",
@@ -100,8 +108,15 @@
       "default_function": "AF-ON.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "scanner_row",
+          "row": "row-77"
+        }
+      },
+      "connection_ids": [
+        "controls-adc-7"
+      ]
     },
     "battery_chamber_cover_latch": {
       "name": "Battery-chamber cover latch",
@@ -168,8 +183,15 @@
       "default_function": "Change the display or return to the previous menu; press and hold to open function-button assignment.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "debug_key",
+          "name": "DISP_B"
+        }
+      },
+      "connection_ids": [
+        "controls-adc-3"
+      ]
     },
     "drive_dial": {
       "name": "Drive dial",
@@ -259,8 +281,15 @@
       "default_function": "Exposure compensation; hold while rotating the rear command dial to adjust compensation in the default setting.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "debug_key",
+          "name": "FUNCTION"
+        }
+      },
+      "connection_ids": [
+        "controls-adc-7"
+      ]
     },
     "fn2_button": {
       "name": "Fn2 button",
@@ -409,8 +438,15 @@
       "default_function": "Display menus and confirm selections.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "debug_key",
+          "name": "EXE_M"
+        }
+      },
+      "connection_ids": [
+        "controls-adc-3"
+      ]
     },
     "metering_dial": {
       "name": "Metering dial",
@@ -474,8 +510,15 @@
       "default_function": "View pictures full frame; press and hold to choose a playback card when two cards are inserted.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "debug_key",
+          "name": "K_PLAY"
+        }
+      },
+      "connection_ids": [
+        "controls-gpio-8-2"
+      ]
     },
     "power_switch": {
       "name": "ON/OFF switch",
@@ -518,8 +561,15 @@
       "default_function": "Display the quick menu.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "debug_key",
+          "name": "K_Q"
+        }
+      },
+      "connection_ids": [
+        "controls-adc-3"
+      ]
     },
     "rear_command_dial": {
       "name": "Rear command dial",
@@ -547,8 +597,15 @@
       "default_function": "Turn the secondary monitor backlight on or off.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "scanner_row",
+          "row": "row-25"
+        }
+      },
+      "connection_ids": [
+        "controls-gpio-0-14"
+      ]
     },
     "selector_down_button": {
       "name": "Selector buttons",
@@ -565,7 +622,10 @@
           "kind": "debug_key",
           "name": "DOWN"
         }
-      }
+      },
+      "connection_ids": [
+        "controls-adc-3"
+      ]
     },
     "selector_left_button": {
       "name": "Selector buttons",
@@ -582,7 +642,10 @@
           "kind": "debug_key",
           "name": "LEFT"
         }
-      }
+      },
+      "connection_ids": [
+        "controls-adc-3"
+      ]
     },
     "selector_right_button": {
       "name": "Selector buttons",
@@ -599,7 +662,10 @@
           "kind": "debug_key",
           "name": "RIGHT"
         }
-      }
+      },
+      "connection_ids": [
+        "controls-adc-3"
+      ]
     },
     "selector_up_button": {
       "name": "Selector buttons",
@@ -616,7 +682,10 @@
           "kind": "debug_key",
           "name": "UP"
         }
-      }
+      },
+      "connection_ids": [
+        "controls-adc-3"
+      ]
     },
     "sensitivity_dial": {
       "name": "Sensitivity dial",
@@ -900,8 +969,15 @@
       "default_function": "Cycle through the viewfinder and LCD display modes.",
       "mechanical": false,
       "behavior": {
-        "kind": "button"
-      }
+        "kind": "button",
+        "press": {
+          "kind": "debug_key",
+          "name": "VIEW"
+        }
+      },
+      "connection_ids": [
+        "controls-adc-7"
+      ]
     }
   }
 }

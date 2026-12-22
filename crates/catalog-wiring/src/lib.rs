@@ -1235,6 +1235,10 @@ pub struct AnalogKey {
     pub channel: u8,
     /// The band that reads as this key pressed.
     pub band: AdcInterval,
+    /// Further bands that also read this key. A ladder's combination readings
+    /// are listed for every key in them, so a lone press is what remains of
+    /// all this key's bands once every other input's are removed.
+    pub also: Vec<AdcInterval>,
     /// Bands of the other inputs on the same channel.
     pub others: Vec<AdcInterval>,
     /// Where the running firmware keeps the configuration that
@@ -1339,12 +1343,13 @@ pub fn analog_key(selection: &ResolvedSelection, name: &str) -> Result<Option<An
     else {
         return Ok(None);
     };
-    let (band, shifted) = match intervals.as_slice() {
-        [band] if band.condition().is_none() && band.exclusions().is_empty() => {
-            (band.clone(), Vec::new())
+    let plain = |band: &AdcInterval| band.condition().is_none() && band.exclusions().is_empty();
+    let (band, also, shifted) = match intervals.as_slice() {
+        [band, also @ ..] if plain(band) && also.iter().all(plain) => {
+            (band.clone(), also.to_vec(), Vec::new())
         }
         _ => match shifted_bands(intervals) {
-            Some(shifted) => (shifted[0].band.clone(), shifted),
+            Some(shifted) => (shifted[0].band.clone(), Vec::new(), shifted),
             None => return Ok(None),
         },
     };
@@ -1361,6 +1366,7 @@ pub fn analog_key(selection: &ResolvedSelection, name: &str) -> Result<Option<An
     Ok(Some(AnalogKey {
         channel: *channel,
         band,
+        also,
         others,
         calibration: located.calibration,
         analog_levels: located.analog_levels,
