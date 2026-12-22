@@ -288,6 +288,48 @@
           "active_level": false
         }
       ]
+    },
+    {
+      "id": "controls-contacts-0-13",
+      "kind": "control",
+      "signals": [
+        {
+          "kind": "gpio",
+          "port": 0,
+          "pin": 13,
+          "active_level": true
+        }
+      ]
+    },
+    {
+      "id": "controls-contacts-2-2",
+      "kind": "control",
+      "signals": [
+        {
+          "kind": "gpio",
+          "port": 2,
+          "pin": 2,
+          "active_level": true
+        }
+      ]
+    },
+    {
+      "id": "controls-contacts-8-7-8-8",
+      "kind": "control",
+      "signals": [
+        {
+          "kind": "gpio",
+          "port": 8,
+          "pin": 7,
+          "active_level": true
+        },
+        {
+          "kind": "gpio",
+          "port": 8,
+          "pin": 8,
+          "active_level": true
+        }
+      ]
     }
   ]
 }

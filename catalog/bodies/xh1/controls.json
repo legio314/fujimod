@@ -331,16 +331,34 @@
         "kind": "switch",
         "positions": [
           {
-            "id": "S"
+            "id": "S",
+            "key": {
+              "kind": "debug_key",
+              "name": "MF_AF_A"
+            },
+            "asserted": true
           },
           {
-            "id": "C"
+            "id": "C",
+            "key": {
+              "kind": "debug_key",
+              "name": "MF_AF_C"
+            },
+            "asserted": true
           },
           {
-            "id": "M"
+            "id": "M",
+            "key": {
+              "kind": "debug_key",
+              "name": "MF_AF_M"
+            },
+            "asserted": true
           }
         ]
-      }
+      },
+      "connection_ids": [
+        "controls-contacts-8-7-8-8"
+      ]
     },
     "focus_stick": {
       "name": "Focus stick (focus lever)",
@@ -374,8 +392,15 @@
         "kind": "dial",
         "motion": {
           "kind": "steps"
+        },
+        "press": {
+          "kind": "debug_key",
+          "name": "CMD2_PUSH"
         }
-      }
+      },
+      "connection_ids": [
+        "controls-contacts-2-2"
+      ]
     },
     "lcd_tilt_lock_release": {
       "name": "Tilt lock release",
@@ -584,8 +609,15 @@
         "kind": "dial",
         "motion": {
           "kind": "steps"
+        },
+        "press": {
+          "kind": "debug_key",
+          "name": "CMD_PUSH"
         }
-      }
+      },
+      "connection_ids": [
+        "controls-contacts-0-13"
+      ]
     },
     "secondary_monitor_backlight_button": {
       "name": "Secondary monitor backlight button",

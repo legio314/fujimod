@@ -93,14 +93,6 @@
       "basis": "The input's key name DELETE identifies the delete button, matched against the controls and positions this body declares."
     },
     {
-      "id": "row-25",
-      "target": {
-        "kind": "control",
-        "control_id": "secondary_monitor_backlight_button"
-      },
-      "basis": "Holding the secondary monitor backlight button on an X-H1 presses this input (measured on camera, 2026-12-22)."
-    },
-    {
       "id": "row-26",
       "target": {
         "kind": "control",
@@ -507,14 +499,6 @@
         "control_id": "metering_dial"
       },
       "basis": "The input's key name MET_SP identifies the metering dial, matched against the controls and positions this body declares."
-    },
-    {
-      "id": "row-77",
-      "target": {
-        "kind": "control",
-        "control_id": "af_on_button"
-      },
-      "basis": "Holding the af on button on an X-H1 presses this input (measured on camera, 2026-12-22)."
     },
     {
       "id": "row-82",
