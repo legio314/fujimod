@@ -956,6 +956,17 @@
           "description": "Declared basis.",
           "type": "string"
         },
+        "frame_bytes": {
+          "default": null,
+          "description": "Bytes per frame the gauge exchanges: three or four. Omitted means three.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "port": {
           "description": "Serial port base address.",
           "format": "uint64",

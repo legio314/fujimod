@@ -1095,6 +1095,11 @@ fn serial_nodes(
                     .map(|r| (r.register, r.value))
                     .collect::<Vec<_>>()
             });
+        let gauge_frame_bytes = reset
+            .battery_gauge
+            .as_ref()
+            .filter(|gauge| gauge.port == base)
+            .and_then(|gauge| gauge.frame_bytes);
         let peer = if let Some(sub_cpu) = reset.sub_cpu.as_ref().filter(|s| s.port == base) {
             let mut registers: Vec<Value> = sub_cpu
                 .registers
@@ -1111,6 +1116,11 @@ fn serial_nodes(
                 })),
             });
             if let Some(registers) = gauge_registers {
+                if gauge_frame_bytes.is_some() {
+                    return Err(
+                        "battery gauge frame length is not supported on a sub-CPU port".into(),
+                    );
+                }
                 peer["frames"] = json!(registers);
             }
             peer
@@ -1124,6 +1134,9 @@ fn serial_nodes(
                     "port": select.port, "pin": select.pin,
                     "active_high": select.active_high,
                 });
+            }
+            if let Some(bytes) = gauge_frame_bytes {
+                peer["frame_bytes"] = json!(bytes);
             }
             peer
         } else if reset.idle_serial_ports.iter().any(|idle| idle.port == base) {

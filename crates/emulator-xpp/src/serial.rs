@@ -57,6 +57,9 @@ pub const PEER_REGISTERS: usize = 128;
 const PEER_WRITE: u32 = 1 << 15;
 const ENABLE: u64 = 0x08;
 const FRAME_BYTES: usize = 3;
+/// Longest frame a peer may declare: the X-H1 battery gauge's frames are four
+/// bytes (the fourth byte's reply is not separately measured).
+pub const FRAME_BYTES_MAX: usize = 4;
 /// What an idle-high receive line clocks in for each byte sent.
 const IDLE: u32 = 0xff;
 
@@ -173,11 +176,16 @@ impl Device for ConfigurationPort {
 struct FramePeer {
     registers: BTreeMap<u8, u16>,
     frame: Vec<u8>,
+    #[serde(default = "default_frame_bytes")]
+    bytes: usize,
+}
+fn default_frame_bytes() -> usize {
+    FRAME_BYTES
 }
 impl FramePeer {
     /// The byte shifted out while `byte` is sent, or None past the frame.
     fn send(&mut self, byte: u8) -> Option<u8> {
-        if self.frame.len() == FRAME_BYTES {
+        if self.frame.len() == self.bytes {
             return None;
         }
         self.frame.push(byte);
@@ -259,6 +267,11 @@ pub enum Peer {
     Registers(Vec<u8>),
     /// Byte-frame peer with even-numbered 16-bit registers.
     Frames(BTreeMap<u8, u16>),
+    /// Byte-frame peer whose frames are `bytes` long (3 or 4).
+    FramesOf {
+        registers: BTreeMap<u8, u16>,
+        bytes: usize,
+    },
     /// Register-file and byte-frame peers sharing a controller.
     RegistersAndFrames {
         registers: Vec<u8>,
@@ -321,9 +334,10 @@ impl DiscoveryPort {
             }),
             Peer::Registers(registers) => Self::with_peer(base, registers),
             Peer::Frames(registers) => Self::with_frame_peer(base, registers),
+            Peer::FramesOf { registers, bytes } => Self::with_frame_peer_of(base, registers, bytes),
             Peer::RegistersAndFrames { registers, frames } => {
                 let mut port = Self::with_peer(base, registers)?;
-                port.frames = Some(Self::frame_peer(frames)?);
+                port.frames = Some(Self::frame_peer(frames, FRAME_BYTES)?);
                 Ok(port)
             }
         }
@@ -390,17 +404,29 @@ impl DiscoveryPort {
     /// A port whose peer exchanges byte frames with these even-numbered
     /// 16-bit registers after reset; unlisted registers read zero.
     pub fn with_frame_peer(base: u64, registers: BTreeMap<u8, u16>) -> Result<Self, String> {
+        Self::with_frame_peer_of(base, registers, FRAME_BYTES)
+    }
+    /// Like `with_frame_peer`, with frames `bytes` long (3 through `FRAME_BYTES_MAX`).
+    pub fn with_frame_peer_of(
+        base: u64,
+        registers: BTreeMap<u8, u16>,
+        bytes: usize,
+    ) -> Result<Self, String> {
         let mut port = Self::new(base)?;
-        port.frames = Some(Self::frame_peer(registers)?);
+        port.frames = Some(Self::frame_peer(registers, bytes)?);
         Ok(port)
     }
-    fn frame_peer(registers: BTreeMap<u8, u16>) -> Result<FramePeer, String> {
+    fn frame_peer(registers: BTreeMap<u8, u16>, bytes: usize) -> Result<FramePeer, String> {
         if registers.keys().any(|r| r & 1 != 0) {
             return Err("X-Processor Pro serial frame peer registers are even".into());
+        }
+        if !(FRAME_BYTES..=FRAME_BYTES_MAX).contains(&bytes) {
+            return Err("X-Processor Pro serial frame peer frames are 3 or 4 bytes".into());
         }
         Ok(FramePeer {
             registers,
             frame: Vec::new(),
+            bytes,
         })
     }
     fn frame_selected(&self) -> bool {
@@ -573,7 +599,12 @@ impl DiscoveryPort {
             || state.peer.as_ref().map(Vec::len) != self.peer.as_ref().map(Vec::len)
             || state.frames.is_some() != self.frames.is_some()
             || state.frames.as_ref().is_some_and(|f| {
-                f.frame.len() > FRAME_BYTES || f.registers.keys().any(|r| r & 1 != 0)
+                f.frame.len() > f.bytes
+                    || self
+                        .frames
+                        .as_ref()
+                        .is_some_and(|mine| mine.bytes != f.bytes)
+                    || f.registers.keys().any(|r| r & 1 != 0)
             })
         {
             return Err("X-Processor Pro serial checkpoint size differs".into());
@@ -853,5 +884,39 @@ mod tests {
         port.write(&mut cx, base + SEND, 4, 0);
         assert!(cx.is_unmodeled());
         assert!(DiscoveryPort::new(base).unwrap().restore(&saved).is_err());
+    }
+
+    #[test]
+    fn frame_peer_of_four_bytes_takes_a_fourth_byte() {
+        let base = 0xfff29000;
+        assert!(DiscoveryPort::with_frame_peer_of(base, BTreeMap::from([(0, 0xfd50)]), 2).is_err());
+        assert!(DiscoveryPort::with_frame_peer_of(base, BTreeMap::from([(0, 0xfd50)]), 5).is_err());
+        let mut port = DiscoveryPort::attached(
+            base,
+            Peer::FramesOf {
+                registers: BTreeMap::from([(0, 0xfd50), (0x10, 0x2b6)]),
+                bytes: 4,
+            },
+        )
+        .unwrap();
+        let mut h = TestHost::new();
+        write(&mut port, &mut h, base + ENABLE, 1);
+        let reply: Vec<u64> = [0, 0, 0, 0]
+            .iter()
+            .map(|&b| {
+                write(&mut port, &mut h, base + SEND, b);
+                read(&mut port, &mut h, base + SEND)
+            })
+            .collect();
+        write(&mut port, &mut h, base + ENABLE, 0);
+        assert_eq!(&reply[..3], &[0, 0xfd, 0x50]);
+        // Three-byte frames refuse a fourth byte; four-byte frames refuse a fifth.
+        write(&mut port, &mut h, base + ENABLE, 1);
+        for _ in 0..4 {
+            write(&mut port, &mut h, base + SEND, 0);
+        }
+        let mut cx = h.cx();
+        port.write(&mut cx, base + SEND, 4, 0);
+        assert!(cx.is_unmodeled());
     }
 }

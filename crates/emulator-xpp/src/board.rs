@@ -98,6 +98,9 @@ pub enum Peer {
         /// GPIO output that selects this peer while it answers.
         #[serde(default)]
         select: Option<FrameSelect>,
+        /// Bytes per frame when not the default three (the X-H1 gauge sends four).
+        #[serde(default)]
+        frame_bytes: Option<u8>,
     },
 }
 /// GPIO output pad that selects a byte-frame serial peer.
@@ -1096,9 +1099,20 @@ pub fn build_at_epoch(
                             None => serial::Peer::Registers(values),
                         }
                     }
-                    Peer::Frames { registers, select } => {
+                    Peer::Frames {
+                        registers,
+                        select,
+                        frame_bytes,
+                    } => {
                         frame_select = select;
-                        serial::Peer::Frames(registers.into_iter().collect())
+                        let registers = registers.into_iter().collect();
+                        match frame_bytes {
+                            None => serial::Peer::Frames(registers),
+                            Some(bytes) => serial::Peer::FramesOf {
+                                registers,
+                                bytes: usize::from(bytes),
+                            },
+                        }
                     }
                 };
                 let mut port = serial::DiscoveryPort::attached(base, peer)?;

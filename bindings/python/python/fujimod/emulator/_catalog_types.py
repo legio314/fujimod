@@ -5864,6 +5864,7 @@ class ResetAutofocusObservations(TypedDict, total=False):
 
 class ResetBatteryGauge(TypedDict, total=False):
     basis: Required[str]
+    frame_bytes: NotRequired[int | None]
     port: Required[int]
     registers: Required[list[ResetSubCpuRegister]]
     select: NotRequired[ResetBatteryGaugeSelect | None]

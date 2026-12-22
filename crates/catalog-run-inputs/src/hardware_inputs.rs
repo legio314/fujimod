@@ -1356,6 +1356,9 @@ pub struct BatteryGaugeInputs {
     /// Optional chip select the body raises before a gauge transfer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub select: Option<GaugeSelect>,
+    /// Bytes per frame the gauge exchanges: three or four. Omitted means three.
+    #[serde(default)]
+    pub frame_bytes: Option<u8>,
 }
 
 /// Declared serial port with nothing attached.
