@@ -391,15 +391,25 @@
       "behavior": {
         "kind": "dial",
         "motion": {
-          "kind": "steps"
+          "kind": "steps",
+          "decrease": {
+            "kind": "debug_key",
+            "name": "CMD2_L"
+          },
+          "increase": {
+            "kind": "debug_key",
+            "name": "CMD2_R"
+          }
         },
         "press": {
           "kind": "debug_key",
           "name": "CMD2_PUSH"
-        }
+        },
+        "endless": true
       },
       "connection_ids": [
-        "controls-contacts-2-2"
+        "controls-contacts-2-2",
+        "controls-encoder-front"
       ]
     },
     "lcd_tilt_lock_release": {
@@ -608,15 +618,25 @@
       "behavior": {
         "kind": "dial",
         "motion": {
-          "kind": "steps"
+          "kind": "steps",
+          "decrease": {
+            "kind": "debug_key",
+            "name": "CMD_LEFT"
+          },
+          "increase": {
+            "kind": "debug_key",
+            "name": "CMD_RIGHT"
+          }
         },
         "press": {
           "kind": "debug_key",
           "name": "CMD_PUSH"
-        }
+        },
+        "endless": true
       },
       "connection_ids": [
-        "controls-contacts-0-13"
+        "controls-contacts-0-13",
+        "controls-encoder-rear"
       ]
     },
     "secondary_monitor_backlight_button": {
