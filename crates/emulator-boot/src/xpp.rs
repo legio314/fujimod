@@ -3196,6 +3196,35 @@ mod tests {
     }
 
     #[test]
+    fn xh1_command_dials_rest_in_phase_three() {
+        // Both X-H1 command dials declare rest phase 3, the state the body
+        // drives at initialization; the X-T20 declaration above is unchanged.
+        let resolved = ResolvedConfiguration::bundled("xh1-215").unwrap();
+        let assets = BTreeMap::from([(
+            "xh1-215-statistics-window".to_string(),
+            include_bytes!("../../../configurations/emulator/assets/xh1-215-statistics-window.bin")
+                .to_vec(),
+        )]);
+        let assembly = assemble(
+            &resolved,
+            &Inputs {
+                starts: &starts(),
+                sub_cpu_registers: &[],
+                assets: &assets,
+                sensor_image: None,
+            },
+        )
+        .unwrap();
+        for name in ["controls-encoder-front", "controls-encoder-rear"] {
+            assert_eq!(
+                node(&assembly.devices, name)["options"]["rest_phase"],
+                json!(3),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
     fn serial_graph_can_share_a_port_between_the_sub_cpu_and_gauge() {
         let resolved = ResolvedConfiguration::bundled("xt20-211").unwrap();
         let maps = block_register_layouts(
