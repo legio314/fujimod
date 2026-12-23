@@ -1969,6 +1969,33 @@ mod tests {
     }
 
     #[test]
+    fn xh1_shutter_stages_are_the_firmware_s1_and_s2_keys() {
+        let selection = ReferenceCatalog::bundled()
+            .unwrap()
+            .resolve_firmware("xh1-215")
+            .unwrap();
+        // The firmware's control links map its S1 and S2 keys to the shutter;
+        // the body's shutter stages must name the same keys for a press to
+        // reach them.
+        let located = super::locate(&selection).unwrap();
+        let shutter = located
+            .controls
+            .iter()
+            .find(|row| row.id == "shutter_button")
+            .unwrap();
+        assert_eq!(
+            shutter.action("half_press"),
+            Some(&["S1".to_owned()][..]),
+            "half_press"
+        );
+        assert_eq!(
+            shutter.action("full_press"),
+            Some(&["S1".to_owned(), "S2".to_owned()][..]),
+            "full_press"
+        );
+    }
+
+    #[test]
     fn calibration_uses_the_live_pointer_of_the_selected_storage_layout() {
         use fujimod_catalog_controls::facts::ConfigurationLocation;
         let selection = ReferenceCatalog::bundled()
