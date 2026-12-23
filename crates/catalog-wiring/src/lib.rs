@@ -499,6 +499,16 @@ impl Resolver<'_> {
             return Ok(row);
         }
         let (actions, positions) = declarations(id, control.behavior.as_ref());
+        // A dial's rotation keys that no firmware input row names cannot be
+        // located, and the rotation reaches the firmware through its encoder
+        // instead. Leave them out so the dial's press still resolves.
+        let actions: Vec<(String, Group)> = actions
+            .into_iter()
+            .filter(|(action, group)| {
+                !(matches!(action.as_str(), "decrease" | "increase")
+                    && group.iter().any(|(_, binding)| self.unrouted(binding)))
+            })
+            .collect();
         let mut located: Vec<(String, &LocatedInput)> = Vec::new();
         let mut direct: BTreeMap<String, Wire> = BTreeMap::new();
         let mut bind = |control_id: &str, binding: &Option<InputBinding>| -> Result<(), String> {
@@ -652,6 +662,19 @@ impl Resolver<'_> {
             return Ok(format!("{:#x}", block.base));
         }
         Err("Body has no unique X-mount lens node".into())
+    }
+
+    /// Whether a binding is a debug key that no firmware input row names.
+    fn unrouted(&self, binding: &Option<InputBinding>) -> bool {
+        matches!(
+            binding,
+            Some(InputBinding::DebugKey { name })
+                if !self
+                    .ids
+                    .inputs
+                    .iter()
+                    .any(|input| input.debug_key.as_deref() == Some(name.as_str()))
+        )
     }
 
     /// The one located input a binding names for a control, preferring
@@ -906,12 +929,20 @@ impl Resolver<'_> {
                         "GPIO predicate differs from body contact count: {connection_id}"
                     ));
                 }
-                WireKind::GpioContacts {
-                    pins,
-                    levels: expected_levels
-                        .iter()
-                        .map(|level| u8::from(*level))
-                        .collect(),
+                match (pins.as_slice(), expected_levels.as_slice()) {
+                    // A single contact is the same input as a single-pad GPIO.
+                    ([(port, pin)], [level]) => WireKind::Gpio {
+                        port: *port,
+                        pin: *pin,
+                        active_level: u8::from(*level),
+                    },
+                    _ => WireKind::GpioContacts {
+                        pins: pins.clone(),
+                        levels: expected_levels
+                            .iter()
+                            .map(|level| u8::from(*level))
+                            .collect(),
+                    },
                 }
             }
             ElectricalInput::Adc {
@@ -1992,6 +2023,39 @@ mod tests {
             shutter.action("full_press"),
             Some(&["S1".to_owned(), "S2".to_owned()][..]),
             "full_press"
+        );
+    }
+
+    #[test]
+    fn xh1_rear_dial_press_resolves_when_rotation_keys_are_unrouted() {
+        let selection = ReferenceCatalog::bundled()
+            .unwrap()
+            .resolve_firmware("xh1-215")
+            .unwrap();
+        // The firmware names no input row for CMD_LEFT or CMD_RIGHT; the press
+        // CMD_PUSH is the dial's electrical contact on GPIO 0:13.
+        let located = super::locate(&selection).unwrap();
+        let dial = located
+            .controls
+            .iter()
+            .find(|row| row.id == "rear_command_dial")
+            .unwrap();
+        assert_eq!(dial.unavailable, None);
+        assert_eq!(dial.action("decrease"), None);
+        assert_eq!(dial.action("increase"), None);
+        assert_eq!(
+            dial.action("press"),
+            Some(&["CMD_PUSH".to_owned()][..]),
+            "press"
+        );
+        // One contact on GPIO 0:13, at the firmware's expected level (false).
+        assert_eq!(
+            dial.input["CMD_PUSH"][0].kind,
+            super::WireKind::Gpio {
+                port: 0,
+                pin: 13,
+                active_level: 0,
+            }
         );
     }
 
