@@ -38,6 +38,20 @@
             },
             "order": 0
           }
+        },
+        {
+          "block_id": "h264-encoder",
+          "device": {
+            "model": "register_block",
+            "idle_bits": [
+              {
+                "mask": 1,
+                "offset": 0
+              }
+            ],
+            "basis": "X-H1 2.15 writes 0 to +0x0 of the block at 0xfff5c000 when focus check starts and waits for bit 0 to read back set. Only that handshake is modeled; the block's words otherwise read back and no data moves.",
+            "order": 1000
+          }
         }
       ],
       "dram_basis": "X-H1 2.15 service-mode L1 table maps 0x40000000..0x80000000 as 16 MiB supersections onto the same DRAM as 0x0..0x40000000; the uncached-alias probe confirmed DRAM ignores address bit 30, so the installed DRAM extent is 1 GiB. Same X-Processor Pro bodies xt2-441, xt20-211 and gfx50r-311 declare 1 GiB.",
@@ -49,11 +63,11 @@
             "pins": [
               {
                 "port": 1,
-                "pin": 5
+                "pin": 4
               },
               {
                 "port": 1,
-                "pin": 4
+                "pin": 5
               }
             ],
             "rest_phase": 2
@@ -66,11 +80,11 @@
             "pins": [
               {
                 "port": 1,
-                "pin": 2
+                "pin": 3
               },
               {
                 "port": 1,
-                "pin": 3
+                "pin": 2
               }
             ],
             "rest_phase": 2
@@ -374,13 +388,13 @@
         {
           "kind": "gpio",
           "port": 1,
-          "pin": 2,
+          "pin": 3,
           "active_level": true
         },
         {
           "kind": "gpio",
           "port": 1,
-          "pin": 3,
+          "pin": 2,
           "active_level": true
         }
       ]
@@ -392,13 +406,13 @@
         {
           "kind": "gpio",
           "port": 1,
-          "pin": 5,
+          "pin": 4,
           "active_level": true
         },
         {
           "kind": "gpio",
           "port": 1,
-          "pin": 4,
+          "pin": 5,
           "active_level": true
         }
       ]
