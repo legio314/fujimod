@@ -1809,6 +1809,29 @@ mod tests {
     }
 
     #[test]
+    fn xh1_power_on_gpio_levels_read_the_shutter_keys_released() {
+        // Active-low contacts read high when released. The power-on snapshot
+        // must not start S1 or S2 pressed, or a press makes no edge.
+        let run: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../configurations/emulator/xh1-215/run.json"
+        ))
+        .unwrap();
+        let levels = run["preset"]["power_on_inputs"]["gpio_input"]["levels"]
+            .as_array()
+            .unwrap();
+        let bank0 = levels[0].as_u64().unwrap();
+        let selection = ReferenceCatalog::bundled()
+            .unwrap()
+            .resolve_firmware("xh1-215")
+            .unwrap();
+        for name in ["S1", "S2"] {
+            let key = super::digital_key(&selection, name).unwrap().unwrap();
+            assert_eq!(key.port, 0, "{name}");
+            assert_eq!(bank0 >> key.pin & 1, 1, "{name} pin {} is pressed", key.pin);
+        }
+    }
+
+    #[test]
     fn every_firmware_with_located_inputs_resolves_its_controls() {
         let catalog = ReferenceCatalog::bundled().unwrap();
         let mut resolved = 0;
