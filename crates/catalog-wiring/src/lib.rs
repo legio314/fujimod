@@ -16,7 +16,7 @@ use fujimod_catalog_controls::{
     AdcCondition, AdcEncoderCalibration, AdcInterval, AdcTerm, ControlBehavior, ControlMotion,
     ElectricalInput, FirmwareControlIds, InputBinding, InputTarget, LocatedInput, PhysicalControl,
     PhysicalControls,
-    facts::{ConfigurationLocation, ControlInterface, DecodedTouch},
+    facts::{ConfigurationLocation, ControlInterface, DecodedTouch, GpioScanner},
 };
 use serde::Serialize;
 
@@ -1141,11 +1141,25 @@ pub fn digital_key(
         .map(|ids| decode::<FirmwareControlIds>(ids, "firmware control IDs"))
         .transpose()?;
     let found = ids.iter().flat_map(|ids| &ids.inputs).find(|input| {
-        input
+        if !matches!(input.target, InputTarget::Control { .. }) {
+            return false;
+        }
+        let by_debug_key = input
             .debug_key
             .as_ref()
-            .is_some_and(|key| key.eq_ignore_ascii_case(name))
-            && matches!(input.target, InputTarget::Control { .. })
+            .is_some_and(|key| key.eq_ignore_ascii_case(name));
+        // A scanner row with no debug key is named by its row identity; it counts
+        // only when the firmware located it as a direct GPIO comparison.
+        let by_row = input.debug_key.is_none()
+            && input.id.eq_ignore_ascii_case(name)
+            && matches!(
+                input.electrical,
+                Some(ElectricalInput::Gpio {
+                    scanner: GpioScanner::Direct,
+                    ..
+                })
+            );
+        by_debug_key || by_row
     });
     let (connection_id, expected) = match found.and_then(|input| input.electrical.as_ref()) {
         Some(ElectricalInput::Gpio {
@@ -2057,6 +2071,20 @@ mod tests {
                 active_level: 0,
             }
         );
+    }
+
+    #[test]
+    fn xh1_backlight_scanner_row_resolves_to_its_direct_gpio_contact() {
+        let selection = ReferenceCatalog::bundled()
+            .unwrap()
+            .resolve_firmware("xh1-215")
+            .unwrap();
+        // The firmware locates scanner row 25 as a direct comparison of GPIO 0:14
+        // at expected level false; the row has no debug key.
+        let key = super::digital_key(&selection, "row-25")
+            .unwrap()
+            .expect("row-25 has a located direct GPIO contact");
+        assert_eq!((key.port, key.pin, key.active), (0, 14, false));
     }
 
     #[test]
