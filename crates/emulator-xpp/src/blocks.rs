@@ -282,7 +282,11 @@ const DEVELOP_RAW_OUTPUT: u32 = 0x010c_0c02;
 /// past its own source. What the pass changes is not decoded; it is declared
 /// to keep the picture, with output line `y` from input line `y + 1` like
 /// the RAW pass, which puts an ACROS conversion on the shot's lines.
-const DEVELOP_PICTURE_PASS: u32 = 0x013a_3a01;
+///
+/// X-H1 2.15 runs the same pass after developing a shot, with the same
+/// source and destination geometry and mode 0x01343401. Developing that
+/// input as a mosaic instead turns every still's colors wrong.
+const DEVELOP_PICTURE_PASSES: [u32; 2] = [0x013a_3a01, 0x0134_3401];
 const RESIZE_INPUT: u64 = 0x08;
 const RESIZE_OUTPUT: u64 = 0x14;
 const RESIZE_STEP_X: u64 = 0x18;
@@ -708,7 +712,7 @@ impl Block {
                 let (lines, width) = crate::development::size(word(DEVELOP_SIZE));
                 let source = address(DEVELOP_SOURCE);
                 let source_stride = stride(DEVELOP_SOURCE_STRIDE);
-                if word(DEVELOP_MODE) == DEVELOP_PICTURE_PASS {
+                if DEVELOP_PICTURE_PASSES.contains(&word(DEVELOP_MODE)) {
                     // Packed 4:2:2: four bytes per pixel pair.
                     let row = 4 * width.div_ceil(2);
                     let picture = cx.ram_bytes(source, source_stride * (lines - 1) + row)?;
@@ -2280,39 +2284,41 @@ mod tests {
         // RAW conversion's geometry: one stride less 128 pixels past its own
         // source; here less 4 pixels, so the output overlaps its input.
         const DESTINATION: usize = SOURCE + STRIDE - 8;
-        let mut h = TestHost::new();
-        let picture: Vec<u8> = (0..4 * STRIDE).map(|i| (i * 7 % 251) as u8).collect();
-        h.ram[SOURCE..SOURCE + picture.len()].copy_from_slice(&picture);
-        let mut engine = Block::new(BASE, 0x1000, vec![(0, 1)], None)
-            .unwrap()
-            .with_job(Job {
-                start: (DEVELOP_CONTROL, 1),
-                status: None,
-                stop: Some((0, 1)),
-                irq: 130,
-                ticks: 10,
-            })
-            .unwrap()
-            .with_work(Work::Develop { phase: (0, 0) })
-            .unwrap();
-        for (register, value) in [
-            (DEVELOP_SOURCE, SOURCE as u32),
-            (DEVELOP_SOURCE_STRIDE, STRIDE as u32 / 2),
-            // 4 lines of 11 pixels: 6 pairs, 24 bytes.
-            (DEVELOP_SIZE, (3 << 16) | 10),
-            (DEVELOP_MODE, DEVELOP_PICTURE_PASS),
-            (DEVELOP_DESTINATION, DESTINATION as u32),
-            (DEVELOP_DESTINATION_STRIDE, STRIDE as u32 / 2),
-        ] {
-            write(&mut engine, &mut h, BASE + register, value);
-        }
-        write(&mut engine, &mut h, BASE + DEVELOP_CONTROL, 1);
-        advance(&mut engine, &mut h, 10);
-        assert_eq!(engine.state.status, 1);
-        for y in 0..4 {
-            let at = DESTINATION + y * STRIDE;
-            let from = (y + 1).min(3) * STRIDE;
-            assert_eq!(h.ram[at..at + 24], picture[from..from + 24], "line {y}");
+        for mode in DEVELOP_PICTURE_PASSES {
+            let mut h = TestHost::new();
+            let picture: Vec<u8> = (0..4 * STRIDE).map(|i| (i * 7 % 251) as u8).collect();
+            h.ram[SOURCE..SOURCE + picture.len()].copy_from_slice(&picture);
+            let mut engine = Block::new(BASE, 0x1000, vec![(0, 1)], None)
+                .unwrap()
+                .with_job(Job {
+                    start: (DEVELOP_CONTROL, 1),
+                    status: None,
+                    stop: Some((0, 1)),
+                    irq: 130,
+                    ticks: 10,
+                })
+                .unwrap()
+                .with_work(Work::Develop { phase: (0, 0) })
+                .unwrap();
+            for (register, value) in [
+                (DEVELOP_SOURCE, SOURCE as u32),
+                (DEVELOP_SOURCE_STRIDE, STRIDE as u32 / 2),
+                // 4 lines of 11 pixels: 6 pairs, 24 bytes.
+                (DEVELOP_SIZE, (3 << 16) | 10),
+                (DEVELOP_MODE, mode),
+                (DEVELOP_DESTINATION, DESTINATION as u32),
+                (DEVELOP_DESTINATION_STRIDE, STRIDE as u32 / 2),
+            ] {
+                write(&mut engine, &mut h, BASE + register, value);
+            }
+            write(&mut engine, &mut h, BASE + DEVELOP_CONTROL, 1);
+            advance(&mut engine, &mut h, 10);
+            assert_eq!(engine.state.status, 1);
+            for y in 0..4 {
+                let at = DESTINATION + y * STRIDE;
+                let from = (y + 1).min(3) * STRIDE;
+                assert_eq!(h.ram[at..at + 24], picture[from..from + 24], "line {y}");
+            }
         }
     }
 
