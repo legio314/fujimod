@@ -208,8 +208,7 @@
       "signals": [
         {
           "kind": "adc",
-          "channel": 9,
-          "threshold": null
+          "channel": 9
         }
       ]
     },
@@ -243,8 +242,7 @@
       "signals": [
         {
           "kind": "adc",
-          "channel": 3,
-          "threshold": null
+          "channel": 3
         }
       ]
     },
@@ -266,8 +264,7 @@
       "signals": [
         {
           "kind": "adc",
-          "channel": 6,
-          "threshold": null
+          "channel": 6
         }
       ]
     },
@@ -277,8 +274,7 @@
       "signals": [
         {
           "kind": "adc",
-          "channel": 5,
-          "threshold": null
+          "channel": 5
         }
       ]
     },
@@ -288,8 +284,7 @@
       "signals": [
         {
           "kind": "adc",
-          "channel": 1,
-          "threshold": null
+          "channel": 1
         }
       ]
     },
@@ -299,8 +294,7 @@
       "signals": [
         {
           "kind": "adc",
-          "channel": 2,
-          "threshold": null
+          "channel": 2
         }
       ]
     },
@@ -310,8 +304,7 @@
       "signals": [
         {
           "kind": "adc",
-          "channel": 7,
-          "threshold": null
+          "channel": 7
         }
       ]
     },
