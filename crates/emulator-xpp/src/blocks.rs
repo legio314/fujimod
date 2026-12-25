@@ -1378,7 +1378,12 @@ impl Device for Block {
             self.state.due = match (self.started(&frames), self.state.due) {
                 (false, _) => None,
                 (true, Some(at)) => Some(at),
-                (true, None) => (cx.now() / frames.period)
+                // A frame already under way at the start is not reported: X-H1
+                // 2.15 takes a second result for one continuous-high still as
+                // an error and stops saving.
+                (true, None) => cx
+                    .now()
+                    .div_ceil(frames.period)
                     .checked_add(1)
                     .and_then(|n| n.checked_mul(frames.period)),
             };
@@ -1659,7 +1664,8 @@ mod tests {
         h.now = 3;
         write(&mut unit, &mut h, BASE + 0xc8, 1 << 28 | 1 << 24);
         assert_eq!(read(&mut unit, &mut h, BASE + 0xd8), 0);
-        assert_eq!(unit.next_deadline(3), Some(10));
+        // The frame under way at the start is not reported.
+        assert_eq!(unit.next_deadline(3), Some(20));
         // 0xc3abe8 sets bit 0 for each frame; bit 8 keeps reading the run state.
         write(&mut unit, &mut h, BASE + 0xd8, 0x101);
         assert_eq!(read(&mut unit, &mut h, BASE + 0xd8), 1);
