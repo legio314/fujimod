@@ -1900,6 +1900,43 @@ mod tests {
     }
 
     #[test]
+    fn xh1_power_on_dial_presses_read_released() {
+        // The rear and front command dial presses are active-high contacts:
+        // released they read low, so a press is the rising edge. A snapshot
+        // that starts them high makes the press produce only the release edge.
+        let run: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../configurations/emulator/xh1-215/run.json"
+        ))
+        .unwrap();
+        let levels = run["preset"]["power_on_inputs"]["gpio_input"]["levels"]
+            .as_array()
+            .unwrap();
+        let selection = ReferenceCatalog::bundled()
+            .unwrap()
+            .resolve_firmware("xh1-215")
+            .unwrap();
+        for (id, port, pin) in [("controls-contacts-0-13", 0, 13), ("controls-contacts-2-2", 2, 2)] {
+            let connection = selection
+                .body
+                .connections
+                .iter()
+                .find(|connection| connection.id == id)
+                .unwrap();
+            let [fujimod_catalog::reference::ConnectionSignal::Gpio {
+                port: found_port,
+                pin: found_pin,
+                active_level,
+            }] = connection.signals.as_slice()
+            else {
+                panic!("{id} is not one GPIO contact");
+            };
+            assert_eq!((*found_port, *found_pin, *active_level), (port, pin, true), "{id}");
+            let word = levels[usize::from(port)].as_u64().unwrap();
+            assert_eq!(word >> pin & 1, 0, "{id} pin {pin} reads asserted at rest");
+        }
+    }
+
+    #[test]
     fn every_firmware_with_located_inputs_resolves_its_controls() {
         let catalog = ReferenceCatalog::bundled().unwrap();
         let mut resolved = 0;
