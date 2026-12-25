@@ -94,6 +94,16 @@
             "basis": "X-H1 2.15 polls +0x000 of the window at 0xfffd5000 on the stock path. The strict emulator stops at the first such read as unowned MMIO; the discovery run shows the read returns 0 on every poll (about 163 M reads of +0x000, one 0 write to +0x000), and nothing else in the window is touched. The window is the playback display engine that the X-T20 2.11 and X-T2 4.41 bodies declare at the same address, and this model takes their register law: bit 31 of +0x000 declared ready, bit 0 starts a scanout, completion is status +0x064 bit 0 after one declared 100000-tick job. That the X-H1 driver shares this law is inferred from the same window and the same poll, not measured. Bases, queue and scanout addresses are not modelled, and the real latency is not measured.",
             "order": 1001
           }
+        },
+        {
+          "block_id": "block-fff1e000",
+          "device": {
+            "model": "register_block",
+            "idle_bits": [],
+            "basis": "X-H1 2.15 first-run path (no setup or pairing done) reaches the pairing screen. The code there writes words +0x0, +0x4, +0x8, +0xc and +0x10 of the window at 0xfff1e000 (values 13; 0, 1 and 3; 6, 9 and 14; 0, 3, 128 and 131; 34) and reads +0x4, +0x8 and +0xc through a shared 32-bit register read helper. Before this block the strict emulator stopped at the first such read (0xfff1e00c) as unowned MMIO. The owning unit is not identified: no catalog window or other body models 0xfff1e000, and the nearest declared windows are 0xfff1b000 (audio, X-T20 note) and 0xfff1f000 (I2C). The block is declared with reads_back: reads return the last write to a word, 0 before one, and no status bits are set. Not measured on X-H1; the register meaning is unknown.",
+            "reads_back": true,
+            "order": 1002
+          }
         }
       ],
       "dram_basis": "X-H1 2.15 service-mode L1 table maps 0x40000000..0x80000000 as 16 MiB supersections onto the same DRAM as 0x0..0x40000000; the uncached-alias probe confirmed DRAM ignores address bit 30, so the installed DRAM extent is 1 GiB. Same X-Processor Pro bodies xt2-441, xt20-211 and gfx50r-311 declare 1 GiB.",

@@ -3225,6 +3225,27 @@ mod tests {
     }
 
     #[test]
+    fn the_xh1_first_run_window_is_a_register_block_only_on_xh1() {
+        // The X-H1 pairing screen, reached on a first-run boot, writes and
+        // reads the window at 0xfff1e000; only the X-H1 body declares it.
+        for (configuration, expected) in [("xh1-215", true), ("xt20-211", false)] {
+            let resolved = ResolvedConfiguration::bundled(configuration).unwrap();
+            let maps = block_register_layouts(
+                &resolved.reference.soc,
+                &body_board(&resolved).unwrap().block_overrides,
+            )
+            .unwrap();
+            assert_eq!(
+                maps.register_blocks
+                    .iter()
+                    .any(|block| block.base == 0xfff1_e000),
+                expected,
+                "{configuration} window 0xfff1e000"
+            );
+        }
+    }
+
+    #[test]
     fn serial_graph_can_share_a_port_between_the_sub_cpu_and_gauge() {
         let resolved = ResolvedConfiguration::bundled("xt20-211").unwrap();
         let maps = block_register_layouts(
