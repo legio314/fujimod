@@ -205,7 +205,10 @@
       "location": "top",
       "manual_page": 6,
       "short_name": "DRIVE",
-      "connection_ids": ["controls-adc-1"], "assignable": false,
+      "connection_ids": [
+        "controls-adc-1"
+      ],
+      "assignable": false,
       "pushable": false,
       "positions": [
         {
@@ -562,7 +565,10 @@
       "location": "top",
       "manual_page": 79,
       "short_name": "METER",
-      "connection_ids": ["controls-adc-2"], "assignable": false,
+      "connection_ids": [
+        "controls-adc-2"
+      ],
+      "assignable": false,
       "pushable": false,
       "positions": [
         {
@@ -838,7 +844,10 @@
       "location": "top",
       "manual_page": 77,
       "short_name": "ISO",
-      "connection_ids": ["controls-adc-5"], "assignable": false,
+      "connection_ids": [
+        "controls-adc-5"
+      ],
+      "assignable": false,
       "pushable": false,
       "positions": [
         {
@@ -1022,7 +1031,10 @@
       "location": "top",
       "manual_page": 5,
       "short_name": "SPEED",
-      "connection_ids": ["controls-adc-6"], "assignable": false,
+      "connection_ids": [
+        "controls-adc-6"
+      ],
+      "assignable": false,
       "pushable": false,
       "positions": [
         {

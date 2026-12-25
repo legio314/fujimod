@@ -443,32 +443,41 @@ impl PendingPositions {
                 return Ok(Some(*at));
             }
             if !panel_exposes(session, &change.control) {
-                let connected = crate::application::connect_live(session, selection, ticks_per_second)
-                    .and_then(|problems| {
-                        if panel_exposes(session, &change.control) {
-                            Ok(())
-                        } else {
-                            let mut reasons: Vec<String> = problems
-                                .iter()
-                                .filter(|problem| problem.control == change.control)
-                                .map(|problem| problem.reason.clone())
-                                .collect();
-                            if reasons.is_empty() {
-                                reasons = problems
+                let connected =
+                    crate::application::connect_live(session, selection, ticks_per_second)
+                        .and_then(|problems| {
+                            if panel_exposes(session, &change.control) {
+                                Ok(())
+                            } else {
+                                let mut reasons: Vec<String> = problems
                                     .iter()
-                                    .map(|problem| format!("{}: {}", problem.control, problem.reason))
+                                    .filter(|problem| problem.control == change.control)
+                                    .map(|problem| problem.reason.clone())
                                     .collect();
+                                if reasons.is_empty() {
+                                    reasons = problems
+                                        .iter()
+                                        .map(|problem| {
+                                            format!("{}: {}", problem.control, problem.reason)
+                                        })
+                                        .collect();
+                                }
+                                Err(format!(
+                                    "{} is not on the connected panel: {}",
+                                    change.control,
+                                    if reasons.is_empty() {
+                                        "no problem reported".into()
+                                    } else {
+                                        reasons.join("; ")
+                                    }
+                                ))
                             }
-                            Err(format!(
-                                "{} is not on the connected panel: {}",
-                                change.control,
-                                if reasons.is_empty() { "no problem reported".into() } else { reasons.join("; ") }
-                            ))
-                        }
-                    });
+                        });
                 if let Err(error) = connected {
                     self.last_error = Some(format!("{}: {error}", change.control));
-                    return Ok(Some(now.saturating_add(ticks_per_second * POSITION_RETRY_SECONDS)));
+                    return Ok(Some(
+                        now.saturating_add(ticks_per_second * POSITION_RETRY_SECONDS),
+                    ));
                 }
             }
             session.schedule_input(
@@ -501,13 +510,10 @@ impl PendingPositions {
 
 #[cfg(feature = "application-startup")]
 fn panel_exposes(session: &Session, id: &str) -> bool {
-    session.controls.as_ref().is_some_and(|panel| {
-        panel
-            .spec()
-            .controls
-            .iter()
-            .any(|control| control.id == id)
-    })
+    session
+        .controls
+        .as_ref()
+        .is_some_and(|panel| panel.spec().controls.iter().any(|control| control.id == id))
 }
 
 pub fn parse_gpio(spec: &str) -> Result<(u8, u8, bool), String> {
@@ -795,8 +801,7 @@ mod pending_position_tests {
 
     #[test]
     fn pending_positions_time_settings_and_report_leftovers() {
-        let pending =
-            PendingPositions::new(100, 1000, &["drive_dial=CH@2000".to_owned()]).unwrap();
+        let pending = PendingPositions::new(100, 1000, &["drive_dial=CH@2000".to_owned()]).unwrap();
         // 2000 ms at 1000 ticks per second is 2000 ticks after the start tick.
         assert_eq!(pending.queue.len(), 1);
         assert_eq!(pending.queue[0].0, 2100);

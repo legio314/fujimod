@@ -1406,7 +1406,11 @@ fn run_application(mut options: Boot) -> Result<Outcome, String> {
     session.board.set_execution_policy(policy)?;
     let mut positions = {
         let now = session.board.now();
-        boot::host::PendingPositions::new(now, started.ticks_per_second, &options.actions.positions)?
+        boot::host::PendingPositions::new(
+            now,
+            started.ticks_per_second,
+            &options.actions.positions,
+        )?
     };
     session.board.install_discovery_callee_stubs(&stubs)?;
     let trace = trace_output

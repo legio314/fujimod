@@ -1915,22 +1915,31 @@ mod tests {
             .unwrap()
             .resolve_firmware("xh1-215")
             .unwrap();
-        for (id, port, pin) in [("controls-contacts-0-13", 0, 13), ("controls-contacts-2-2", 2, 2)] {
+        for (id, port, pin) in [
+            ("controls-contacts-0-13", 0, 13),
+            ("controls-contacts-2-2", 2, 2),
+        ] {
             let connection = selection
                 .body
                 .connections
                 .iter()
                 .find(|connection| connection.id == id)
                 .unwrap();
-            let [fujimod_catalog::reference::ConnectionSignal::Gpio {
-                port: found_port,
-                pin: found_pin,
-                active_level,
-            }] = connection.signals.as_slice()
+            let [
+                fujimod_catalog::reference::ConnectionSignal::Gpio {
+                    port: found_port,
+                    pin: found_pin,
+                    active_level,
+                },
+            ] = connection.signals.as_slice()
             else {
                 panic!("{id} is not one GPIO contact");
             };
-            assert_eq!((*found_port, *found_pin, *active_level), (port, pin, true), "{id}");
+            assert_eq!(
+                (*found_port, *found_pin, *active_level),
+                (port, pin, true),
+                "{id}"
+            );
             let word = levels[usize::from(port)].as_u64().unwrap();
             assert_eq!(word >> pin & 1, 0, "{id} pin {pin} reads asserted at rest");
         }
